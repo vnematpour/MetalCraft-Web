@@ -27,13 +27,21 @@ source also does not prove that the business has no such requirement.
 | F-006 | Customer-owned orders | Order model/repository supports customer ownership | Confirmed |
 | F-007 | Project-owned orders | Order model/repository supports project ownership | Confirmed |
 | F-008 | Order items | Order item model/data access exists | Open; scope and fields to confirm |
-| F-009 | Production orders | Production order type/flow exists | Order lifecycle controls confirmed; complete workflow open |
+| F-009 | Production orders | Production order type/flow exists | Confirmed lifecycle catalogue, cancellation/reopening controls, shipment event, and related-order principles |
+| F-030 | Order lifecycle history | Legacy status behavior is inconsistent | Confirmed status history and permissioned exceptional transitions; full transition matrix deferred |
+| F-031 | Related orders | Not established by inspected source | Confirmed: Repair, Modification, Replacement; independent lifecycle and costs |
 | F-010 | Service orders | Service order type/flow exists | Open |
 | F-011 | Discounts and tax | Related fields/logic exist | Open |
 | F-012 | Prepayment | Related fields and payment concepts exist | Open |
 | F-013 | Payments | Payment-related data and status logic exist | Open |
 | F-014 | Production stations | Station repository and station data exist | Production lifecycle permissions/history confirmed; station model open |
-| F-015 | Production routes | Order station/route data exists | Open; routing rules and configurability to confirm |
+| F-015 | Production routes | Order station/route data exists | Confirmed order-specific routes, templates, dependencies, version history, additional/skip/rework operations; detailed rules deferred |
+| F-032 | Production operation execution | Station/route data exists | Confirmed operation events, parallel dependencies, performer attribution, and time tracking |
+| F-033 | Production reporting | Legacy production fields exist | Confirmed multiple operation reports with input/good/scrap/defective quantities; conversion rules deferred |
+| F-034 | Material consumption and cancellation settlement | Legacy manufacturing data exists | Confirmed operation-level consumption, controlled excess, returns, scrap/defective classification, cost settlement |
+| F-035 | Workstation capacity and operator qualifications | Not fully established by inspected source | Confirmed shifts, planned downtime, staffing, qualifications, and time-limited exceptions |
+| F-036 | Quality control and sampling | Not established by inspected source | Confirmed staged inspections, versioned criteria, sampling plans, dispositions, and quarantine principles |
+| F-037 | Batch and serial traceability | Not established by inspected source | Confirmed support for both batch and serial traceability with forward/backward links |
 | F-016 | User login | User records and login flow exist | Authentication requirements open |
 | F-017 | Roles and permissions | No clear role/permission model identified | Granular permission model confirmed; full catalogue open |
 | F-018 | Invoice/proforma printing | A4 print-preview implementation exists | Open; web output format and templates to decide |
@@ -66,6 +74,11 @@ source also does not prove that the business has no such requirement.
 10. Manage internal project notes with permission-controlled access and
     traceability.
 11. Generate permanent unique customer and project codes.
+12. Configure per-order production routes, templates, dependencies, and route history.
+13. Record operation execution, production reports, material consumption, and time.
+14. Manage operator/workstation authorization, capacity, staffing, and qualifications.
+15. Perform quality inspections, sampling, dispositions, and batch/serial traceability.
+16. Manage cancellation cost settlement and independent related orders.
 
 ## 4. Features That Must Not Be Ported Blindly
 
@@ -81,7 +94,7 @@ source also does not prove that the business has no such requirement.
 
 ## 5. Suggested Discovery Priorities
 
-### Priority 1 --- Domain and workflow
+### Deferred details to resolve when needed --- Domain and workflow
 
 - Complete order status catalogue and transitions.
 - Order items, product/service definitions, and technical

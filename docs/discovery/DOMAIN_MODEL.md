@@ -98,24 +98,32 @@ equivalent customer-level limit has been approved.
 
 For project-owned orders:
 
-- All statuses other than `Completed` and `Cancelled` count as active.
-- A project may receive a new order after its previous order is completed.
+- `InProduction`, `Paused`, and `ReadyForShipment` are active.
+- `CompletedAndShipped` and `Cancelled` are inactive.
+- A reopened order becomes active again.
+- A project may receive a new order after its previous order reaches
+  `CompletedAndShipped` or `Cancelled`.
 - A project may not receive another order while it has an active order.
 - A cancelled project order may be reactivated only if no other active order exists for that project.
 
-An order may be cancelled through the normal workflow only before the
-first production operation starts. An order enters production when the
-first production operation is recorded as started; order creation or
-production planning alone does not count.
+A newly registered order receives `InProduction` status, but physical
+production start is still the first production operation start event.
+Order creation or planning alone does not count as production start.
 
-Production may be paused and resumed. A paused order remains active.
-Pause requires a reason, and every pause/resume event must be retained
-with timestamps and responsible users.
+The status catalogue is `InProduction`, `Paused`, `ReadyForShipment`,
+`CompletedAndShipped`, and `Cancelled`. Completion of required
+production operations moves the order to `ReadyForShipment`; shipment
+registration is a separate authorized event that moves it to
+`CompletedAndShipped`.
 
-Completion requires both the appropriate permission and successful
-completion of every required production operation.
+Normal cancellation is allowed before the first operation starts,
+including while the order is paused. After production starts,
+cancellation requires special authority. Completed/shipped and
+cancelled orders may be reopened only through separate permissioned
+workflows with reason and preserved history.
 
-The complete status catalogue and all transitions remain open.
+Every status transition is recorded. The complete transition matrix
+and detailed exceptional workflow validation remain deferred.
 
 ### Order Changes and History
 
@@ -143,9 +151,81 @@ process.
 The first started production operation determines when an order has
 entered production for cancellation and technical-edit rules.
 
+Each order may have its own route. Routes may be selected from
+templates and adapted, or defined as custom routes by authorized users.
+Template changes apply to future orders by default. Existing order route
+changes are permissioned, reasoned, and versioned.
+
+Operations may have dependencies; mandatory predecessors must complete
+before an operation starts, while independent operations may run in
+parallel. Unstarted operations may be changed/reordered/removed from the
+active route after production starts, while started or completed
+operations remain immutable. No-longer-required unstarted operations
+are retained as `Skipped`. Additional operations and returns to any
+previous operation are recorded as new traceable route/execution events.
+
 The legacy application includes station records and order-station/route
-data. Whether routes are fixed, configurable per order, or configurable
-by product/order type remains open.
+data. The target model must support order-specific routes, templates,
+dependencies, route versions, operation executions, and traceability.
+
+### Production Route and Route Template
+
+A production route is the ordered/dependency-aware set of operations
+required for a specific order. A route may originate from a reusable
+template or be custom-defined. Existing-order route changes preserve
+versions and change history. A route contains operation definitions;
+actual executions are recorded separately so repeated/rework executions
+do not overwrite prior history.
+
+### Production Operation Execution and Production Report
+
+An operation execution records the actual performance of an operation
+at a workstation, including start/pause/resume/completion events,
+responsible users, actual performers, and optional operator assignments.
+Multiple reports may be recorded for an operation. Reports may capture
+input, good output, scrap, and defective quantities. Quantity
+reconciliation is operation-specific and may require conversion/yield
+rules.
+
+### Material Consumption and Inventory Return
+
+Material consumption is recorded against an operation where possible.
+Direct order-level consumption is allowed when it is not attributable
+to a particular operation. Order totals are derived without
+double-counting. Returns, scrap, defective semi-finished goods, and
+cancellation cost settlements are separately traceable records.
+
+### Quality Inspection and Sampling Plan
+
+Quality inspections may occur at intermediate or final stages and
+through in-process sampling. Criteria are product-, order-, and
+stage-specific and versioned. Inspection attempts retain measured
+values, criterion results, notes, evidence, inspector, and timestamp.
+Disposition may be rework, scrap, or conditionally accepted. Sampling
+plans define method, sample size, and acceptance/rejection rules.
+
+### Batch and Serial Traceability
+
+Production output may be tracked by batch or serial number according
+to product requirements. Traceability connects output to its order,
+operation executions, material consumption, and quality inspections,
+supporting forward and backward investigation.
+
+### Related Order
+
+A related order is an independent order linked to an original order.
+Current types are `Repair`, `Modification`, and `Replacement`. It has
+its own identifier, lifecycle, route, costs, and history. If the
+original is project-owned, the related order belongs to the same
+project.
+
+### Workstation, Capacity, and Operator Qualification
+
+A workstation is a production location with its own schedule, shifts,
+planned downtime, and staffing capacity. Multiple operators may work
+simultaneously. Operator qualifications have validity periods and may
+be required by operations; time-limited exceptions are separately
+authorized and traceable.
 
 ### Payment
 
@@ -188,6 +268,15 @@ erDiagram
     PROJECT ||--o{ PROJECT_NOTE : contains
     ORDER ||--o{ ORDER_ITEM : contains
     ORDER ||--o{ PAYMENT : receives
+    ORDER ||--o{ PRODUCTION_ROUTE : follows
+    PRODUCTION_ROUTE ||--o{ PRODUCTION_OPERATION : defines
+    PRODUCTION_OPERATION ||--o{ OPERATION_EXECUTION : executed_as
+    OPERATION_EXECUTION ||--o{ PRODUCTION_REPORT : reports
+    ORDER ||--o{ RELATED_ORDER : may_have
+    ORDER ||--o{ QUALITY_INSPECTION : inspected_by
+    OPERATION_EXECUTION ||--o{ MATERIAL_CONSUMPTION : consumes
+    OPERATION_EXECUTION ||--o{ QUALITY_INSPECTION : checked_by
+    PRODUCTION_REPORT ||--o{ BATCH_SERIAL : identifies
     ORDER ||--o{ PRODUCTION_OPERATION : requires
     PRODUCTION_STATION ||--o{ PRODUCTION_OPERATION : performed_at
     ORDER ||--o{ ORDER_HISTORY : records
@@ -226,8 +315,8 @@ domain and persistence boundaries.
 The web edition must preserve the following invariants:
 
 - At most one active project-owned order per project.
-- `Completed` and `Cancelled` are the only statuses excluded from the active-order predicate.
-- Reactivating a cancelled project order must not violate the active-order limit.
+- `InProduction`, `Paused`, and `ReadyForShipment` are active; `CompletedAndShipped` and `Cancelled` are inactive.
+- Reopening a cancelled or completed/shipped project order must not violate the active-order limit.
 - A customer cannot have duplicate current membership in the same project.
 - Membership history must survive removal and rejoining.
 - Project deletion and dependent active-membership cleanup must be atomic when deletion is permitted.

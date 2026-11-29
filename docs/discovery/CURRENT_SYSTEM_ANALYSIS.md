@@ -111,3 +111,20 @@ Because the query logger retains SQL and parameter values in memory, its treatme
 ## 8. Recommended Use
 
 Use this document as the current-state baseline. Confirm business-critical behavior with the product owner, verify operational findings where necessary, and record target-system decisions separately. Do not treat the legacy implementation or either included database file as the automatic specification for the web edition.
+
+
+## 9. Target Requirements Recorded After Legacy Inspection
+
+Subsequent Product Owner discovery decisions are recorded in
+`BUSINESS_RULES.md` and `DECISION_LOG.md`. They include an expanded
+order lifecycle, permissioned cancellation/reopening and shipment
+registration, related orders, per-order production routes, operation
+dependencies and execution history, production reporting and material
+consumption, workstation/operator qualifications, quality control,
+sampling, and batch/serial traceability.
+
+These are target web-edition requirements, not claims that the legacy
+WinForms application already implements these capabilities. Where a
+target rule differs from observed legacy behavior, the approved target
+rule takes precedence for the web edition. Remaining details are
+tracked as deferred questions in `OPEN_QUESTIONS.md`.

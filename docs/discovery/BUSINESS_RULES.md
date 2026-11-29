@@ -67,20 +67,25 @@ The ownership of a project order remains with the project.
 
 ### BR-007 --- One Active Project Order
 
-A project may have no more than one active order at a time.
+A project may have no more than one active project-owned order at a time.
 
-For this rule, every order status other than `Completed` and `Cancelled`
-is active. A draft, payment-pending, or paused order is therefore active
-if such a status is used by the product.
+The approved status catalogue is `InProduction`, `Paused`,
+`ReadyForShipment`, `CompletedAndShipped`, and `Cancelled`.
+`InProduction`, `Paused`, and `ReadyForShipment` are active.
+`CompletedAndShipped` and `Cancelled` are not active.
+
+A reopened order becomes active again. This constraint applies only to
+project-owned orders; customer-owned orders have no equivalent
+one-active-order limit.
 
 **Status:** Confirmed
 
 ### BR-008 --- New Order After Completion
 
 A new order may be created for a project after its previous order
-reaches `Completed`.
+reaches `CompletedAndShipped` or `Cancelled`.
 
-A project may therefore have multiple completed historical orders.
+A project may therefore have multiple completed/shipped and cancelled historical orders.
 
 **Status:** Confirmed
 
@@ -143,10 +148,9 @@ overwrite an earlier one.
 ### BR-014 --- Completing an Order
 
 Only the System Administrator or a user with the specific completion
-permission may mark an order as `Completed`.
-
-An order may be completed only after all production operations required
-for that order have been successfully completed.
+permission may complete production and move the order to
+`ReadyForShipment`, provided all required production operations have
+completed. Actual shipment is a separate event.
 
 **Status:** Confirmed
 
@@ -394,9 +398,9 @@ In particular:
 
 The rules above do not settle:
 
-- The complete list of order statuses and all allowed status transitions.
-- Payment, refund, inventory, material, and document consequences of cancellation.
-- Whether reopening a completed order is allowed.
+- The complete allowed status-transition matrix and exceptional transition workflows.
+- Detailed commercial refund rules and document consequences of cancellation.
+- Detailed validation rules for reopening and the complete transition matrix.
 - The exact definition and scope of every technical specification and its related production operation.
 - The full customer/project field catalogue and validation requirements.
 - The exact code format and numbering sequence.
@@ -404,3 +408,487 @@ The rules above do not settle:
 - Complete role definitions and the full permission catalogue.
 
 These matters remain in `OPEN_QUESTIONS.md` until explicitly decided.
+
+
+## 12. Order Lifecycle, Cancellation, and Related Orders
+
+### BR-036 --- Approved Order Status Catalogue
+
+The web edition uses the following order statuses:
+
+- `InProduction`
+- `Paused`
+- `ReadyForShipment`
+- `CompletedAndShipped`
+- `Cancelled`
+
+`CompletedAndShipped` is one combined final status. Production completion
+and actual shipment are nevertheless separate business events.
+
+**Status:** Confirmed
+
+### BR-037 --- Registration Status and Physical Production Start
+
+A newly registered order receives `InProduction` status immediately.
+This status does not mean that a production operation has physically
+started. The production-start boundary remains the first operation
+recorded as started.
+
+**Status:** Confirmed
+
+### BR-038 --- Ready for Shipment and Shipment Registration
+
+When all required production operations are complete, an authorized
+user may complete production and move the order to `ReadyForShipment`.
+The actual shipment is recorded separately. Shipment registration
+requires the `Shipment Registration` permission; the System
+Administrator has this permission by default. Successful shipment
+registration changes the order status to `CompletedAndShipped`.
+
+**Status:** Confirmed
+
+### BR-039 --- Reopening a Completed and Shipped Order
+
+A completed and shipped order may be reopened only by the System
+Administrator or a user with the `Reopen Completed Order` permission.
+The user must provide a reason and select a valid destination status
+consistent with the actual work required, such as `InProduction` for
+rework or `ReadyForShipment` for reshipment. Previous completion and
+shipment history must remain intact.
+
+**Status:** Confirmed
+
+### BR-040 --- Cancellation After Production Starts
+
+After the first production operation has started, cancellation requires
+the System Administrator or the dedicated `Cancel Order After
+Production Start` permission. A cancellation reason, responsible user,
+and approving user (where approval is distinct) must be recorded.
+Production, financial, material, and document history must be preserved.
+
+**Status:** Confirmed
+
+### BR-041 --- Cancellation While Paused Before Production Start
+
+An order in `Paused` status may still be normally cancelled if no
+production operation has started. Pausing alone does not remove normal
+cancellation eligibility.
+
+**Status:** Confirmed
+
+### BR-042 --- Reopening a Cancelled Order
+
+A cancelled order may be reopened only by the System Administrator or a
+user with the `Reopen Cancelled Order` permission. A reason and valid
+destination status are required. Previous cancellation history must be
+preserved. Reopening a project-owned order is subject to the
+one-active-order-per-project constraint.
+
+**Status:** Confirmed
+
+### BR-043 --- Order Status History and Controlled Transitions
+
+Every status transition must retain the previous status, new status,
+timestamp, responsible user, and a reason when required by the
+transition. Arbitrary direct status changes are not allowed; transitions
+must use explicitly permitted workflows and permissions.
+
+The exact complete transition matrix remains deferred to architecture
+and workflow design.
+
+**Status:** Confirmed principle; detailed matrix deferred
+
+### BR-044 --- Cancellation Does Not Automatically Refund or Forfeit Payment
+
+Cancellation does not automatically trigger a refund or forfeiture.
+The financial outcome depends on the circumstances and commercial
+agreement. Payment, refund, and customer-credit records are distinct.
+Financial actions require authorization and must retain reason,
+timestamp, and responsible user. Existing payment history must not be
+deleted or rewritten.
+
+**Status:** Confirmed
+
+### BR-045 --- Material Consumption and Returns on Cancellation
+
+Actual material consumption remains recorded and is not automatically
+reversed. Unused, recoverable, or reusable materials and eligible
+semi-finished goods may be returned to inventory according to physical
+condition. A return records material/item, quantity, condition, reason,
+timestamp, and responsible user.
+
+**Status:** Confirmed
+
+### BR-046 --- Scrap and Defective Semi-Finished Goods
+
+Non-reusable semi-finished goods must be classified following technical
+or quality assessment as `Scrap` or `Defective Semi-Finished Good`.
+These categories remain distinguishable in reporting and costing.
+Material-return approval and scrap/defective classification require
+the System Administrator or users with their respective dedicated
+permissions.
+
+**Status:** Confirmed
+
+### BR-047 --- Cancellation Cost Settlement
+
+Actual costs incurred are preserved and itemized, including materials,
+labor, production operations, and overhead/ancillary costs. Recoverable
+inventory value is identified separately and only genuinely recoverable
+items may be adjusted. Original costs and adjustment history must not
+be overwritten. Final cancellation cost settlement requires the System
+Administrator or `Cancelled Order Cost Settlement` permission.
+
+**Status:** Confirmed
+
+### BR-048 --- Post-Settlement Adjustments
+
+Post-settlement adjustments are separate records and require the
+`Post-Settlement Adjustment` permission. Each adjustment records amount,
+reason, timestamp, creator, and approver. The original settlement remains
+unchanged.
+
+**Status:** Confirmed
+
+### BR-049 --- Related Orders
+
+A completed order may be followed by a new related order or reopened,
+depending on the circumstances. Current related-order types are
+`Repair`, `Modification`, and `Replacement`. A related order is an
+independent order with its own identifier, lifecycle, operations, costs,
+and history, linked to the original order.
+
+**Status:** Confirmed
+
+### BR-050 --- Related Order Authorization and Approval
+
+Creating a related order requires the System Administrator or
+`Create Related Order` permission. The record must identify the creator,
+creation time, reason, and original order. Required approval depends on
+type, cause, and cost responsibility. Customer-paid related orders
+require commercial/financial approval before production; company-paid
+orders follow internal approval policies. No related order may enter
+production before its required approvals are complete.
+
+**Status:** Confirmed principle; detailed approval policy deferred
+
+### BR-051 --- Related Order Cost Responsibility
+
+The cost bearer (customer or company) is determined by the cause and
+commercial decision. Related-order costs are recorded separately and
+must not be transferred to or overwrite the original order's costs.
+Cause, cost bearer, costs, and approver are recorded.
+
+**Status:** Confirmed
+
+### BR-052 --- Related Orders for Project-Owned Orders
+
+If the original order is project-owned, its related order must belong to
+the same project. The related order retains its own identity, costs,
+operations, and history.
+
+**Status:** Confirmed
+
+### BR-053 --- Related Orders for Cancelled Orders
+
+A related order may be created for a cancelled original order only after
+technical/commercial justification and special approval. The original
+cancellation history remains unchanged. The related record must capture
+the cancellation reason and actual product condition.
+
+**Status:** Confirmed
+
+### BR-054 --- Independent Related-Order Lifecycle
+
+Cancelling an original order does not automatically cancel an in-
+progress related order. The related order continues independently and
+its relationship and history are preserved.
+
+**Status:** Confirmed
+
+## 13. Production Routing and Execution
+
+### BR-055 --- Order-Specific Production Routing
+
+Each order may have its own production route tailored to its product
+and requirements. Predefined production templates may be selected when
+creating an order. An authorized user may adapt a selected template or
+define a custom route.
+
+**Status:** Confirmed
+
+### BR-056 --- Production Template Versioning
+
+Changes to a production template apply by default to future orders.
+An authorized user may update the route of an existing order with a
+reason. The previous route version and change history must be retained.
+
+**Status:** Confirmed
+
+### BR-057 --- Editing an Existing Route After Production Starts
+
+After production starts, unstarted operations may be changed, removed
+from the active route, or reordered; started or completed operations
+must not be changed or removed. New operations may be added to the
+remaining route. Each change records reason, timestamp, and user.
+Actual operation and cost history must be preserved.
+
+**Status:** Confirmed
+
+### BR-058 --- Additional Production Operations
+
+An operation outside the original route may be added to the same
+order's route only by an authorized user, with a reason. Its position
+and dependencies must be defined. The previous route and its history
+remain available.
+
+**Status:** Confirmed
+
+### BR-059 --- Skipping an Unstarted Operation
+
+An operation that has not started is not physically deleted from the
+production history when no longer required. It is recorded as `Skipped`
+through an authorized action with a reason, timestamp, and responsible
+user. Dependencies of downstream operations must be re-evaluated.
+Started or completed operations cannot be skipped.
+
+**Status:** Confirmed
+
+### BR-060 --- Returning to a Previous Operation
+
+A product may be returned to any previous operation when rework is
+required, subject to dedicated authorization and a recorded reason.
+The repeated operation is a new execution; previous executions,
+quantities, and costs remain intact. The affected quantity, requester,
+approver, and timestamp are recorded. Downstream dependencies and
+quality requirements must be re-evaluated.
+
+**Status:** Confirmed
+
+### BR-061 --- Production Operation Dependencies
+
+Production operations may have predecessor/dependency relationships.
+An operation may start only after all mandatory predecessors are
+complete. Independent operations may run in parallel. Dependency
+changes are permission-controlled and traceable.
+
+**Status:** Confirmed
+
+### BR-062 --- Operation Stop and Order Pause
+
+Stopping or pausing one operation does not automatically pause the
+entire order. Independent operations may continue. An authorized user
+decides whether to pause an individual operation or the whole order.
+Pausing the whole order changes the order status to `Paused`. Operation
+pause events retain reason, timestamps, and responsible user.
+
+**Status:** Confirmed
+
+### BR-063 --- Workstation Authorization
+
+Operators assigned/authorized for a workstation may start, pause,
+resume, and complete operations at that workstation, subject to
+required qualifications and special permissions. Users must not perform
+unauthorized operations at other workstations. Each operation event
+records time, user, and workstation. The System Administrator and
+specifically authorized users may perform permitted exceptional actions.
+
+**Status:** Confirmed
+
+### BR-064 --- Optional Operator Assignment
+
+An operation may be assigned to one or more operators, but assignment
+is optional. An unassigned operation may be performed by any operator
+authorized for the relevant workstation. Assignment does not make the
+assignee the only person allowed to perform the operation. Actual
+performers and assignment history are retained.
+
+**Status:** Confirmed
+
+### BR-065 --- Operation Output Reporting
+
+Each production report may record input quantity, good output, scrap,
+and defective quantities separately, using units appropriate to the
+product and operation. Multiple reports may be recorded for one
+operation. Each report records creator, time, and workstation. Edits
+require permission and an audit trail. Reconciliation must follow
+operation-specific transformation/yield rules; a universal equality
+between input and output quantities must not be assumed.
+
+**Status:** Confirmed
+
+### BR-066 --- Material Consumption Records
+
+Material consumption is recorded at operation level, and order-level
+totals are derived from those records. Direct order-level consumption
+is allowed for materials not attributable to a specific operation.
+The system must prevent double counting. Records include material,
+quantity, unit of measure, time, and user. Corrections require
+authorization and traceability.
+
+**Status:** Confirmed
+
+### BR-067 --- Excess Material Consumption
+
+Consumption above the expected quantity is allowed with a reason.
+Within a configured limit, a reason is sufficient. Exceeding the limit
+requires approval by the System Administrator or a dedicated
+permission-holder. Expected quantity, actual quantity, and variance
+must be retained. Limits may be configured per order, material,
+product, or operation, with defaults from templates. Changes after
+production starts require permission, reason, and audit history.
+
+**Status:** Confirmed
+
+### BR-068 --- Production Time Tracking
+
+Operation events automatically record start, pause, resume, and
+completion timestamps. Active and paused durations are derived from
+the event history. Multiple pause/resume cycles are supported; pauses
+require a reason. Events identify the user and workstation. Corrections
+require permission and must preserve the original record.
+
+**Status:** Confirmed
+
+### BR-069 --- Standardized Stop Reasons
+
+Operation stop reasons use a manageable, extendable list with optional
+free-text detail. Initial categories are `MachineBreakdown`,
+`MaterialShortage`, `LaborShortage`, `WaitingForPreviousOperation`,
+`QualityInspection`, `TechnicalIssue`, `UtilityFailure`,
+`PlannedDowntime`, and `Other`.
+
+**Status:** Confirmed initial categories; list remains extensible
+
+### BR-070 --- Planned Workstation Downtime
+
+Planned downtime may be scheduled with expected start and end times.
+Changes preserve history. Actual start and end are recorded separately
+to compare planned and actual downtime, including reason, workstation,
+and responsible user.
+
+**Status:** Confirmed
+
+### BR-071 --- Workstation Capacity and Staffing
+
+Workstation capacity planning considers shifts, working days, holidays,
+available operators, and planned downtime. Different workstations may
+have different shift schedules. Multiple operators may work at one
+workstation simultaneously; staffing varies by shift, operation, and
+work schedule. Actual staffing assignments are recorded and schedule
+history is preserved.
+
+**Status:** Confirmed
+
+### BR-072 --- Operator Skills and Qualifications
+
+Operators may have skills and qualifications. Operations may require
+specific skills/qualifications. Qualification validity and expiry are
+tracked. An expired or missing qualification blocks the operation by
+default. The System Administrator or an authorized user may issue a
+time-limited exception with reason, scope, validity period, and
+approver. Qualification changes, renewals, and exceptions are retained.
+
+**Status:** Confirmed
+
+## 14. Quality Control
+
+### BR-073 --- Quality Inspection Stages
+
+Quality control may occur at intermediate stages, at the final stage,
+and through optional in-process sampling. Acceptance/rejection criteria
+are defined for the relevant inspection. Quality inspection may be a
+prerequisite for starting or completing downstream operations.
+
+**Status:** Confirmed
+
+### BR-074 --- Quality Inspection Dispositions
+
+A failed inspection may result in `Rework`, `Scrap`, or
+`Conditional Acceptance`. Conditional acceptance requires special
+approval and records conditions/restrictions. Each disposition records
+reason, quantity, decision-maker, and timestamp. Previous inspections
+remain intact.
+
+**Status:** Confirmed
+
+### BR-075 --- Quality Inspector Authorization
+
+Inspectors assigned to the relevant quality workstation may record
+inspection results, subject to valid required qualifications. The
+System Administrator and specifically authorized users may also
+perform permitted inspection actions. Results identify inspector,
+time, quantities, and supporting documents. Editing results requires
+permission and an audit trail.
+
+**Status:** Confirmed
+
+### BR-076 --- Quality Criteria and Templates
+
+Quality criteria may be defined by product, order, and production
+stage. Templates may be selected and adapted when an order is created.
+Criteria may include limits, units, test methods, and expected results.
+Changes after inspection begins require permission and history.
+The criteria/version used by each previous inspection must be retained.
+
+**Status:** Confirmed
+
+### BR-077 --- Quality Inspection Results
+
+An inspection records measured values per criterion, pass/fail per
+criterion, inspector notes, evidence, and an overall result. Multiple
+inspection attempts are allowed. Previous results are not overwritten;
+corrections create an auditable history.
+
+**Status:** Confirmed
+
+### BR-078 --- Quality Sampling Plans
+
+Sampling methods and sample sizes are determined by configurable
+templates based on product type, production volume, and quality
+sensitivity. An authorized inspector may change the sampling method or
+size with a reason and required approval. Samples are identifiable and
+linked to a production batch or serial. Sampling outcomes follow the
+plan's acceptance/rejection rules.
+
+**Status:** Confirmed
+
+### BR-079 --- Sampling Failure and Quarantine
+
+A sampling failure may lead, according to risk and sampling-plan rules,
+to quarantine of the entire batch/lot, 100% inspection, or rejection of
+the entire batch/lot. The decision records reason, inspected quantity,
+defective count, and final disposition. Quarantined products cannot
+proceed to downstream operations or shipment until disposition.
+
+**Status:** Confirmed principle; detailed approval thresholds deferred
+
+## 15. Product Traceability
+
+### BR-080 --- Batch and Serial Traceability
+
+The system supports both batch-number and serial-number traceability,
+selected according to product requirements. Traceability links
+production output to its order, operations, material consumption, and
+quality inspections. Both forward and backward traceability are
+required. Batch/serial identifiers and their history must not be
+silently deleted or overwritten.
+
+**Status:** Confirmed
+
+## 16. Deferred Discovery and Design Boundaries
+
+The following details are intentionally deferred and must be resolved
+only when needed by architecture, implementation, or QA:
+
+- Complete order status-transition matrix and exact exceptional paths.
+- Detailed commercial approval policy for related orders.
+- Detailed thresholds/approval rules for sampling failures and
+  conditional acceptance.
+- Product-specific quantity conversion and yield/reconciliation rules.
+- Detailed production route and quality-template administration.
+- Full role/permission catalogue and full audit retention policy.
+- Exact product, material, workstation, and operator field catalogues.
+- Exact batch/serial numbering formats and regulatory constraints.
+
+These deferrals do not invalidate the confirmed business rules above.

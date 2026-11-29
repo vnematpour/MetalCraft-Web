@@ -66,7 +66,10 @@ The exact target schema, field nullability, indexes, constraints, and migration 
 
 The foreign-key check result does not, by itself, establish whether foreign-key enforcement is enabled on every application database connection at runtime. That behavior requires separate verification.
 
-The exclusive order-ownership invariant is a confirmed business rule and should be protected in the web edition. The active-order constraint requires an approved definition of active statuses before implementation.
+The exclusive order-ownership invariant is a confirmed business rule and should be protected in the web edition. The active-order constraint now has an approved target definition:
+`InProduction`, `Paused`, and `ReadyForShipment` are active;
+`CompletedAndShipped` and `Cancelled` are inactive. The web edition
+must enforce the project-level limit under concurrent writes.
 
 ## 6. Initialization, Schema Versioning, and Migration Risks
 
@@ -118,3 +121,31 @@ The legacy password hashing approach (single SHA-256 with salt) is not suitable 
 The web edition database engine, hosting model, backup strategy, migration tool, and data access approach have not been selected in the confirmed project decisions available at this stage.
 
 Do not assume SQLite, SQL Server, PostgreSQL, EF Core, or any other technology until the System Architect evaluates the requirements and records an approved decision.
+
+
+## 10. Target Domain Data Implications (Not a Schema)
+
+Later Product Owner decisions expand the conceptual data that the web
+edition must be able to represent. The architecture must account for
+traceable records for:
+
+- Order status transitions, pause/resume events, shipment, cancellation,
+  reopening, and related-order links.
+- Order-specific production routes, reusable templates, route versions,
+  operation dependencies, skipped operations, and repeated executions.
+- Workstation assignments, operator assignments/actual performers,
+  qualification validity and exceptions, shifts, staffing, and planned
+  downtime.
+- Production reports with input, good output, scrap, and defective
+  quantities; operation-level and direct order-level material
+  consumption; excess-consumption approvals and corrections.
+- Quality criteria versions, inspection attempts/results, sampling
+  plans, sample identities, dispositions, and quarantine decisions.
+- Batch/serial identifiers and forward/backward traceability between
+  output, orders, operations, consumed materials, and inspections.
+- Cancellation returns, scrap/defective classification, cost settlement,
+  and post-settlement adjustments.
+
+This list describes domain information and integrity/history needs only.
+It does not prescribe tables, aggregate boundaries, database technology,
+or a persistence strategy. Those decisions belong to System Architecture.
